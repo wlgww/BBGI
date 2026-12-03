@@ -1,0 +1,10 @@
+{
+  "manifest_version": 1,
+  "name": "背包摩拉快照",
+  "version": "1.0.0",
+  "bgi_version": "0.55",
+  "description": "打开背包读取当前摩拉数量并写入日志，供「BetterGI 材料配置」工具统计锄大地前后的摩拉变化。由材料配置工具生成。",
+  "authors": [ { "name": "BetterGI 材料配置工具" } ],
+  "settings_ui": "settings.json",
+  "main": "main.js"
+}

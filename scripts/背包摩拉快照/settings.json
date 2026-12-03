@@ -1,0 +1,9 @@
+[
+  {
+    "name": "stage",
+    "type": "select",
+    "label": "记录阶段（开始/结束，用于统计前后变化）",
+    "options": ["开始", "结束"],
+    "default": "开始"
+  }
+]

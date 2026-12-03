@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BetterGI 材料配置</title>
+<link rel="icon" href="app-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <img class="logo" src="app-icon.png" alt="" aria-hidden="true">
+    <div>
+      <h1>BetterGI 材料配置</h1>
+      <p class="sub">选好要刷的材料，自动生成调度器里的配置组</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="spec" role="tab">区域特产</button>
+    <button class="tab" data-tab="hoe" role="tab">怪物材料</button>
+    <button class="tab" data-tab="daily" role="tab">锄大地</button>
+    <button class="tab" data-tab="stats" role="tab">刷取统计</button>
+  </nav>
+  <div class="bgi-status" id="bgiStatus" title="BetterGI 运行状态">
+    <span class="dot"></span><span class="label">检测中…</span>
+    <button class="link-btn" id="bgiStartBtn" hidden>打开 BetterGI</button>
+  </div>
+</header>
+
+<main>
+  <!-- ======================== 区域特产 ======================== -->
+  <section class="page active" id="page-spec">
+    <div class="notice" id="specNotInstalled" hidden>
+      还没有安装「背包材料统计」脚本。请在 BetterGI 的脚本仓库里订阅 <b>js → 背包材料统计</b>，然后点右上角刷新。
+    </div>
+    <div class="layout two">
+      <div class="card list-card">
+        <div class="card-head">
+          <div>
+            <h2>特产路线</h2>
+            <p class="muted">打开开关的特产会放进背包材料统计；点星标让它优先刷。</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn subtle" id="repoOpen" title="浏览 BetterGI 脚本仓库里的全部特产路线并订阅">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>从仓库订阅
+            </button>
+            <div class="search"><input id="specSearch" placeholder="搜索特产" autocomplete="off"></div>
+            <button class="icon-btn" id="specReload" title="重新读取已订阅的路线">
+              <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="spec-list" id="specList"></div>
+        <div class="empty" id="specEmpty" hidden>
+          还没有订阅任何特产路线。<br>在 BetterGI 脚本仓库里订阅 <b>pathing → 地方特产</b> 下的路线后，点上方刷新按钮。
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="card">
+          <h2>刷取设置</h2>
+          <div class="fixed-group">保存到配置组 <b id="specGroupName">特产采集</b></div>
+          <div class="row2">
+            <label class="field">
+              <span>目标数量</span>
+              <input id="specTarget" type="number" min="1" max="9999">
+            </label>
+            <label class="field">
+              <span>队伍名称</span>
+              <input id="specParty" autocomplete="off">
+            </label>
+          </div>
+          <label class="field">
+            <span>跑图角色（赶路时切回的角色）</span>
+            <select id="specWalker"><option value="">不切换</option><option value="1">1 号位</option><option value="2">2 号位</option><option value="3">3 号位</option><option value="4">4 号位</option></select>
+          </label>
+          <p class="hint">采集时路线会临时切到纳西妲、芙宁娜等角色；设好后赶路时会切回这个位置的角色。</p>
+          <p class="hint">按每种特产分别计算：背包里某种特产少于这个数，才会去刷那一种。一个角色突破总共需要 168 个对应特产。</p>
+          <label class="switch-row">
+            <span>刷完发送通知</span>
+            <input type="checkbox" id="specNotify" class="switch">
+          </label>
+          <label class="switch-row">
+            <span>跳过每条路线的背包扫描<br><small class="muted">开跑前仍会扫一次。打开后快很多，但不再统计每条路线采了多少</small></span>
+            <input type="checkbox" id="specFast" class="switch">
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="card-head tight">
+            <h2>优先刷取顺序</h2>
+            <span class="pill" id="priCount">0</span>
+          </div>
+          <ol class="pri-list" id="priList"></ol>
+          <p class="hint" id="priEmpty">在左边点 ☆ 加入。排在前面的先刷。</p>
+        </div>
+
+        <details class="card fold">
+          <summary>
+            <span>屏蔽路线</span>
+            <span class="muted small" id="blockCount"></span>
+          </summary>
+          <p class="hint">每行一个路线文件名。启用特产时这些文件不会被复制，适合放已知会卡住的路线。</p>
+          <textarea id="blockList" rows="5" spellcheck="false"></textarea>
+        </details>
+
+        <div class="save-bar">
+          <div class="change-summary" id="specChanges">没有改动</div>
+          <button class="btn" id="specClear" title="关掉全部特产开关和星标，点保存后生效">清空</button>
+          <button class="btn primary" id="specSave">保存</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ======================== 怪物材料 ======================== -->
+  <section class="page" id="page-hoe">
+    <div class="notice" id="hoeNotInstalled" hidden>
+      还没有安装「锄地一条龙」脚本。请在 BetterGI 的脚本仓库里订阅 <b>js → AutoHoeingOneDragon</b>。
+    </div>
+    <div class="card group-bar">
+      <div class="fixed-group">保存到配置组 <b id="hoeGroupName">怪物材料</b></div>
+      <label class="field inline">
+        <span>队伍名称</span>
+        <input id="hoeParty" autocomplete="off">
+      </label>
+      <span class="muted small grow-text" id="hoeGroupHint"></span>
+      <button class="btn subtle" id="hoeRepoOpen" title="查看并更新怪物路线的来源脚本「锄地一条龙」">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>仓库与更新
+      </button>
+    </div>
+
+    <div class="layout three">
+      <div class="card list-card">
+        <div class="card-head">
+          <div>
+            <h2><span class="step">1</span>选材料</h2>
+            <p class="muted">勾选要刷的材料系列</p>
+          </div>
+        </div>
+        <div class="search full"><input id="matSearch" placeholder="搜索材料或怪物，比如：尖齿、史莱姆" autocomplete="off"></div>
+        <div class="mat-list" id="matList"></div>
+      </div>
+
+      <div class="card list-card">
+        <div class="card-head">
+          <div>
+            <h2><span class="step">2</span>选怪物</h2>
+            <p class="muted">取消勾选不想打的，比如水里游、天上飞的</p>
+          </div>
+          <div class="head-actions">
+            <button class="link-btn" id="mobAll">全选</button>
+            <button class="link-btn" id="mobNone">全不选</button>
+          </div>
+        </div>
+        <div class="mob-list" id="mobList"></div>
+        <div class="empty" id="mobEmpty">先在左边勾选材料。</div>
+      </div>
+
+      <aside class="side">
+        <div class="card">
+          <h2><span class="step">3</span>排除</h2>
+          <label class="field">
+            <span>排除关键词（路线名、标签或怪物名包含这些词就不跑）</span>
+            <div class="chips-input" id="excludeBox">
+              <div class="chips" id="excludeChips"></div>
+              <input id="excludeInput" placeholder="输入后回车添加" autocomplete="off">
+            </div>
+          </label>
+          <label class="switch-row">
+            <span>取消勾选的怪物所在路线也不跑<br><small class="muted">包括同时有好几种怪的混合路线</small></span>
+            <input type="checkbox" id="excludeUnchecked" class="switch">
+          </label>
+          <label class="switch-row">
+            <span>开始和结束时查看背包<br><small class="muted">记下摩拉和怪物材料，刷取统计里显示实际拿到多少（每次多花约 1～2 分钟）</small></span>
+            <input type="checkbox" id="hoeBagScan" class="switch">
+          </label>
+        </div>
+
+        <div class="card preview">
+          <div class="card-head tight">
+            <h2><span class="step">4</span>预览</h2>
+            <span class="muted small" id="previewState"></span>
+          </div>
+          <div class="stats">
+            <div class="stat"><b id="statRoutes">–</b><span>条路线</span></div>
+            <div class="stat"><b id="statMinutes">–</b><span>分钟（估计）</span></div>
+          </div>
+          <div class="warn" id="conflictWarn" hidden></div>
+          <div class="target-line" id="targetLine"></div>
+          <ul class="route-list" id="routeList"></ul>
+        </div>
+
+        <div class="save-bar">
+          <div class="change-summary" id="hoeSummary"></div>
+          <button class="btn" id="hoeClear" title="取消全部材料，点保存后生效">清空</button>
+          <button class="btn primary" id="hoeSave">保存</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+  <!-- ======================== 锄大地 ======================== -->
+  <section class="page" id="page-daily">
+    <div class="notice" id="dailyNotInstalled" hidden>还没有安装「锄地一条龙」脚本。请在 BetterGI 的脚本仓库里订阅 <b>js → AutoHoeingOneDragon</b>。</div>
+    <div class="daily-grid">
+      <div class="card">
+        <div class="card-head tight"><h2><span class="step">1</span>刷哪里</h2><span class="muted small" id="dRoutes"></span></div>
+        <label class="field"><span>路线顺序</span><select id="dSort"></select></label>
+        <div class="field"><span>地区</span><div id="dRegions"></div></div>
+        <label class="field"><span>另外排除（逗号分隔，路线名、标签或怪物名包含就不跑）</span><textarea id="dExclude" rows="3" spellcheck="false"></textarea></label>
+        <div class="row2">
+          <label class="field"><span>精英目标</span><input id="dElite" type="number" min="0" max="2000"></label>
+          <label class="field"><span>小怪目标</span><input id="dMonster" type="number" min="0" max="10000"></label>
+        </div>
+        <p class="hint">打够数量就停。默认 400 / 2000，约为每天怪物摩拉的上限。</p>
+      </div>
+      <div class="card">
+        <h2><span class="step">2</span>怎么刷</h2>
+        <label class="field"><span>队伍名称（和游戏里的配队名一字不差）</span><input id="dParty" autocomplete="off"></label>
+        <div class="row2">
+          <label class="field"><span>跑图角色</span>
+            <select id="dWalker"><option value="">不切换</option><option value="1">1 号位</option><option value="2">2 号位</option><option value="3">3 号位</option><option value="4">4 号位</option></select></label>
+          <label class="field"><span>赶路角色</span><select id="dHurry"></select></label>
+        </div>
+        <label class="field"><span>移动方式</span><select id="dTravel"><option value="连续赶路">连续赶路（适合锄地）</option><option value="精准靠近">精准靠近（适合采集）</option></select></label>
+        <label class="field"><span>路线中拾取</span><select id="dPickup"></select></label>
+        <div class="row2">
+          <label class="switch-row"><span>战后万叶长 E</span><input type="checkbox" id="dKazuha" class="switch"></label>
+          <label class="field inline"><span>再等待</span><input id="dScan" type="number" min="0" max="30" style="width:70px"><span>秒</span></label>
+        </div>
+        <label class="field inline"><span>单场战斗最长</span><input id="dFightTimeout" type="number" min="10" max="300" step="5" style="width:80px"><span>秒</span><small class="muted">打不到远处的怪时，到时间就不再原地放技能，继续下一段路</small></label>
+        <label class="field inline"><span>最长运行</span><input id="dMaxMinutes" type="number" min="0" max="1440" step="10" style="width:80px"><span>分钟</span><small class="muted">0 = 不限制；到时间后跑完当前路线就结束</small></label>
+        <label class="switch-row"><span>开始和结束时查看背包<br><small class="muted">记下摩拉和怪物材料，刷取统计里显示实际拿到多少（每次多花约 1～2 分钟）</small></span><input type="checkbox" id="dBagScan" class="switch"></label>
+      </div>
+    </div>
+    <div class="save-bar">
+      <div class="change-summary" id="dailyState"></div>
+      <button class="btn primary" id="dailySave">保存</button>
+    </div>
+  </section>
+  <!-- ======================== 刷取统计 ======================== -->
+  <section class="page" id="page-stats">
+    <div class="card group-bar">
+      <h2 class="bar-title">刷取统计</h2>
+      <div class="seg" id="statDays">
+        <button data-d="1">今天</button><button data-d="7" class="on">最近 7 天</button><button data-d="30">最近 30 天</button>
+      </div>
+      <span class="grow-text"></span>
+      <label class="check-inline"><input type="checkbox" id="statShort"> 显示不到 1 分钟的运行</label>
+      <button class="icon-btn" id="statReload" title="刷新"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+    </div>
+    <div class="kpis" id="statKpis"></div>
+    <div class="stats-grid">
+      <div class="card">
+        <div class="card-head tight"><h2>每天刷了多久</h2><div class="legend" id="statLegend"></div></div>
+        <div class="day-chart" id="statChart"></div>
+      </div>
+      <div class="card">
+        <div class="card-head tight"><h2>收获</h2><span class="muted small">来自「背包材料统计」，怪物材料组不统计数量</span></div>
+        <div class="gain-grid" id="statMats"></div>
+      </div>
+    </div>
+    <div class="card list-card">
+      <h2>运行记录</h2>
+      <div class="run-list" id="statRuns"></div>
+    </div>
+  </section>
+</main>
+
+<!-- 脚本仓库面板 -->
+<div class="drawer-back" id="repoDrawer" hidden>
+  <aside class="drawer" role="dialog" aria-modal="true" aria-labelledby="repoTitle">
+    <div class="drawer-head">
+      <div>
+        <h2 id="repoTitle">脚本仓库 · 区域特产</h2>
+        <p class="muted small" id="repoMeta">读取中…</p>
+      </div>
+      <button class="icon-btn" id="repoClose" title="关闭">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="repo-all" id="repoAllBox">
+      <div>
+        <b>订阅全部特产</b>
+        <p class="muted small" id="repoAllHint"></p>
+      </div>
+      <button class="btn primary" id="repoSubAll">全部订阅</button>
+    </div>
+    <div class="drawer-tools">
+      <div class="search full"><input id="repoSearch" placeholder="搜索特产或地区" autocomplete="off"></div>
+      <label class="check-inline"><input type="checkbox" id="repoOnlyNew"> 只看未订阅</label>
+    </div>
+    <div class="repo-list" id="repoList"></div>
+    <div class="drawer-foot">
+      <span class="muted small" id="repoSelInfo">勾选要订阅的特产</span>
+      <button class="btn primary" id="repoSubSel" disabled>订阅选中</button>
+    </div>
+  </aside>
+</div>
+
+<!-- 弹窗 -->
+<div class="modal-back" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h3 id="modalTitle"></h3>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script src="app.js"></script>
+<script src="daily.js"></script>
+<script src="stats.js"></script>
+</body>
+</html>
