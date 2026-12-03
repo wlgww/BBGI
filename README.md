@@ -11,7 +11,7 @@
 
 ## 安装
 
-到 [Releases](../../releases) 下载 `BetterGI材料配置-安装程序-vX.Y.exe`，运行后选择 BetterGI 的安装目录即可。
+到 [Releases](../../releases) 下载最新版本里的安装程序（`.exe`），运行后选择 BetterGI 的安装目录即可。
 
 - 安装程序没有数字签名，Windows 可能提示「已保护你的电脑」，点「更多信息 → 仍要运行」。
 - 需要 WebView2 运行库（Windows 10/11 一般自带）。
