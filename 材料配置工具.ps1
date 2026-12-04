@@ -176,6 +176,56 @@ function Assert-BgiClosed {
     if ((Get-BgiProcs).Count) { throw [System.Management.Automation.RuntimeException]::new('BGI_RUNNING') }
 }
 
+# ================================================================ 一键运行
+# BetterGI 自带启动参数：startOneDragon "一条龙配置名"、--startGroups "配置组1" "配置组2"
+# 只在 BetterGI 启动时生效，已经运行的 BetterGI 不会接收参数，所以要先关掉它
+function Get-RunTargets {
+    $od = Join-Path $User 'OneDragon'
+    [ordered]@{
+        oneDragon  = @(if (Test-Path $od) { Get-ChildItem $od -Filter *.json | Sort-Object Name | ForEach-Object { $_.BaseName } })
+        groups     = @(if (Test-Path $P.ScriptGroup) { Get-ChildItem $P.ScriptGroup -Filter *.json | Sort-Object Name | ForEach-Object { $_.BaseName } })
+        bgiRunning = ((Get-BgiProcs).Count -gt 0)
+    }
+}
+
+function Get-RunPlan($body) {
+    $t = Get-RunTargets
+    $names = @(@($body.names) | ForEach-Object { [string]$_ } | Where-Object { $_ })
+    if ($body.kind -eq 'oneDragon') {
+        if ($names.Count -ne 1) { Fail '请选择一个一条龙配置。' }
+        if ($t.oneDragon -notcontains $names[0]) { Fail "找不到一条龙配置「$($names[0])」。" }
+        return @{ Args = 'startOneDragon "' + $names[0] + '"'; Label = "一条龙-$($names[0])" }
+    }
+    if ($body.kind -eq 'groups') {
+        if (-not $names.Count) { Fail '请至少选择一个配置组。' }
+        foreach ($n in $names) { if ($t.groups -notcontains $n) { Fail "找不到配置组「$n」。" } }
+        return @{ Args = '--startGroups ' + (($names | ForEach-Object { '"' + $_ + '"' }) -join ' '); Label = ($names -join '+') }
+    }
+    Fail '未知的运行类型。'
+}
+
+function Start-BgiTask($body) {
+    $plan = Get-RunPlan $body
+    Assert-BgiClosed
+    if (-not $env:BGI_TOOL_SANDBOX) { Start-Process $BgiExe -WorkingDirectory $BgiRoot -ArgumentList $plan.Args }
+    [ordered]@{ ok = $true; args = $plan.Args }
+}
+
+# 桌面快捷方式：双击就启动 BetterGI 并开始任务，不用打开本工具
+function New-RunShortcut($body) {
+    $plan = Get-RunPlan $body
+    $dir = if ($env:BGI_TOOL_SANDBOX) { $env:BGI_TOOL_SANDBOX } else { [Environment]::GetFolderPath('Desktop') }
+    $file = 'BetterGI ' + ($plan.Label -replace '[\\/:*?"<>|]', '_')
+    if ($file.Length -gt 80) { $file = $file.Substring(0, 80) }
+    $lnk = Join-Path $dir "$file.lnk"
+    $sh = New-Object -ComObject WScript.Shell
+    $s = $sh.CreateShortcut($lnk)
+    $s.TargetPath = $BgiExe; $s.Arguments = $plan.Args; $s.WorkingDirectory = $BgiRoot
+    $s.IconLocation = "$BgiExe,0"; $s.Description = "BetterGI：$($plan.Label)"
+    $s.Save()
+    [ordered]@{ ok = $true; file = "$file.lnk"; args = $plan.Args }
+}
+
 # ================================================================ 材料图标
 # 完整图标按需从公开资料站 gi.yatta.moe（Project Amber）下载，缓存在工具的 icons 文件夹；
 # 下好之前先用「背包材料统计」自带的背包格子截图顶替。下载在后台进行，不会卡住界面。
@@ -996,6 +1046,9 @@ function Invoke-Api([string]$path, $query, $body) {
         'hoe/save'    { return Save-Hoe $body }
         'bgi/close'   { return Close-Bgi ([bool]$body.force) }
         'bgi/start'   { Start-Process $BgiExe -WorkingDirectory $BgiRoot; return @{ ok = $true } }
+        'run/targets' { return Get-RunTargets }
+        'run/start'   { return Start-BgiTask $body }
+        'run/shortcut'{ return New-RunShortcut $body }
         'capture'     {
             # 自检用：截取窗口所在的屏幕区域
             if ($body.maximize) { $script:form.WindowState = 'Maximized' }

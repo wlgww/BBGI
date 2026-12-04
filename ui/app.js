@@ -122,6 +122,62 @@ $('bgiStartBtn').onclick = async () => {
   catch (e) { toast(e.message, true); }
 };
 
+// ============================================================ 一键运行
+// 用 BetterGI 的启动参数直接开始一条龙或配置组；BetterGI 已在运行时要先关掉它，参数才会生效
+$('runBtn').onclick = async () => {
+  let t;
+  try { t = await api('run/targets'); } catch (e) { toast(e.message, true); return; }
+  if (!t.oneDragon.length && !t.groups.length) { toast('没有找到一条龙配置或配置组。', true); return; }
+  let last = {};
+  try { last = JSON.parse(localStorage.getItem('runPick') || '{}'); } catch { /* 忽略 */ }
+  const lastGroups = new Set(last.kind === 'groups' ? last.names : []);
+  const odHtml = t.oneDragon.map((n, i) => {
+    const on = last.kind ? (last.kind === 'oneDragon' && last.names[0] === n) : i === 0;
+    return `<label><input type="radio" name="runKind" value="od:${esc(n)}"${on ? ' checked' : ''}> ${esc(n)}</label>`;
+  }).join('');
+  const grpHtml = t.groups.map((n) =>
+    `<label><input type="checkbox" class="run-grp" value="${esc(n)}"${lastGroups.has(n) ? ' checked' : ''}> ${esc(n)}</label>`).join('');
+  const html = (t.oneDragon.length ? `<div class="run-sec">一条龙</div><div class="run-list">${odHtml}</div>` : '')
+    + (t.groups.length ? `<div class="run-sec"><label><input type="radio" name="runKind" value="groups"${last.kind === 'groups' || !t.oneDragon.length ? ' checked' : ''}> 配置组（可多选，按顺序依次执行）</label></div><div class="run-list">${grpHtml}</div>` : '')
+    + `<div class="run-hint">会直接启动 BetterGI 并自动开始，不用在 BetterGI 里点。${t.bgiRunning ? '<br><b>BetterGI 正在运行，需要先关掉它</b>（正在跑的任务会中断）。' : ''}<br>「创建桌面快捷方式」后，以后双击桌面图标就能直接开跑，不用打开本工具。</div>`;
+  const pickP = modal('一键运行', html, [
+    { text: '取消', value: null },
+    { text: '创建桌面快捷方式', value: 'shortcut' },
+    { text: t.bgiRunning ? '关闭并运行' : '立即运行', kind: 'primary', value: 'run' },
+  ]);
+  document.querySelectorAll('.run-grp').forEach((c) => c.addEventListener('change', () => {
+    const g = document.querySelector('input[name="runKind"][value="groups"]'); if (g && c.checked) g.checked = true;
+  }));
+  const act = await pickP;
+  if (!act) return;
+  const kindEl = document.querySelector('input[name="runKind"]:checked');
+  let pick;
+  if (!kindEl) { toast('请先选择要运行的内容。', true); return; }
+  if (kindEl.value === 'groups') pick = { kind: 'groups', names: [...document.querySelectorAll('.run-grp:checked')].map((c) => c.value) };
+  else pick = { kind: 'oneDragon', names: [kindEl.value.slice(3)] };
+  if (pick.kind === 'groups' && !pick.names.length) { toast('请至少勾选一个配置组。', true); return; }
+  localStorage.setItem('runPick', JSON.stringify(pick));
+  const what = pick.kind === 'oneDragon' ? `一条龙「${pick.names[0]}」` : `配置组「${pick.names.join('、')}」`;
+  try {
+    if (act === 'shortcut') {
+      const r = await api('run/shortcut', pick);
+      toast(`已在桌面创建「${r.file.replace(/\.lnk$/, '')}」，双击即可运行${what}`);
+      return;
+    }
+    const r0 = await api('ping');
+    if (r0.bgiRunning) {
+      busyModal('正在关闭 BetterGI', '启动参数只在 BetterGI 启动时生效，先关掉正在运行的 BetterGI（Windows 可能会弹出管理员确认）…');
+      const c = await api('bgi/close', { force: true });
+      $('modal').hidden = true;
+      if (!c.closed) { toast(c.message, true); return; }
+      setBgi(false);
+    }
+    await api('run/start', pick);
+    toast(`正在启动 BetterGI 并运行${what}…`);
+    setTimeout(pollBgi, 3000);
+  } catch (e) { $('modal').hidden = true; toast(e.message, true); }
+};
+
 // 保存：BetterGI 在运行时自动结束它（它运行时会用旧配置覆盖文件），保存后再自动打开
 async function saveWithBgiCheck(path, body) {
   for (let attempt = 0; attempt < 2; attempt++) {

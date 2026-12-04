@@ -47,6 +47,12 @@ small { font-size: 12px; }
 .tab:hover { color: var(--text); }
 .tab.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(20, 30, 60, .12); }
 .bgi-status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 6px 12px; border-radius: 999px; background: var(--bg); }
+.run-btn { margin-left: auto; white-space: nowrap; }
+.run-btn + .bgi-status { margin-left: -12px; }
+.run-sec { font-weight: 600; margin: 4px 0 6px; }
+.run-list { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 12px; }
+.run-list label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.run-hint { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 .bgi-status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .bgi-status.running .dot { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }
 .bgi-status.stopped .dot { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
